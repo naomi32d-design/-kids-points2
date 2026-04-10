@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>⭐ 星球集點站</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --venus-color: #ff6eb4;
+    --venus-light: #ffe0f0;
+    --venus-dark: #c94488;
+    --mercury-color: #5b9bf8;
+    --mercury-light: #deeeff;
+    --mercury-dark: #2e6fd4;
+    --bg: #f5f0ff;
+    --card-bg: #ffffff;
+    --text: #2d2244;
+    --muted: #8878aa;
+    --shadow: 0 8px 32px rgba(100,60,180,0.10);
+    --radius: 24px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    color: var(--text);
+    padding-bottom: 60px;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(255,110,180,0.08) 0%, transparent 40%),
+      radial-gradient(circle at 85% 75%, rgba(91,155,248,0.10) 0%, transparent 40%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  header {
+    text-align: center;
+    padding: 32px 20px 16px;
+    position: relative;
+    z-index: 1;
+  }
+  header h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(1.8rem, 6vw, 3rem);
+    background: linear-gradient(135deg, var(--venus-color), #a066ff, var(--mercury-color));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+  header p { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
+
+  /* Sync status */
+  #syncStatus {
+    text-align: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 6px 16px;
+    margin: 0 auto 8px;
+    display: inline-block;
+    border-radius: 99px;
+    position: relative;
+    z-index: 1;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  #syncStatus.synced { background: #e6faf0; color: #1a9652; }
+  #syncStatus.syncing { background: #fff8e0; color: #b8860b; }
+  #syncStatus.error { background: #fff0f0; color: #d63031; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 860px;
+    margin: 0 auto 24px;
+    padding: 0 12px;
+    position: relative;
+    z-index: 1;
+  }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 18px 20px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .avatar {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+  }
+  .venus .avatar { background: linear-gradient(135deg, #ffb3d9, var(--venus-color)); }
+  .mercury .avatar { background: linear-gradient(135deg, #a3c8ff, var(--mercury-color)); }
+  .card-header-info h2 {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.4rem;
+    margin-bottom: 2px;
+  }
+  .venus .card-header-info h2 { color: var(--venus-dark); }
+  .mercury .card-header-info h2 { color: var(--mercury-dark); }
+  .subtitle { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
+
+  .points-display { text-align: center; padding: 8px 20px 14px; }
+  .points-number {
+    font-family: 'Fredoka One', cursive;
+    font-size: 3.5rem;
+    line-height: 1;
+    transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+  }
+  .venus .points-number { color: var(--venus-color); }
+  .mercury .points-number { color: var(--mercury-color); }
+  .points-label { font-size: 0.8rem; font-weight: 700; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
+
+  .progress-wrap { padding: 0 20px 16px; }
+  .progress-info { display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+  .progress-bar-bg { background: #ece8f5; border-radius: 99px; height: 10px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 99px; transition: width 0.5s cubic-bezier(.34,1.2,.64,1); min-width: 4px; }
+  .venus .progress-bar-fill { background: linear-gradient(90deg, #ffb3d9, var(--venus-color)); }
+  .mercury .progress-bar-fill { background: linear-gradient(90deg, #a3c8ff, var(--mercury-color)); }
+
+  .quick-btns {
+    padding: 0 12px 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .qbtn {
+    border: none; border-radius: 12px; padding: 8px 4px;
+    font-family: 'Nunito', sans-serif; font-size: 0.78rem; font-weight: 800;
+    cursor: pointer; transition: transform 0.15s; line-height: 1.3;
+  }
+  .qbtn:active { transform: scale(0.94); }
+  .qbtn-plus { background: #e6faf0; color: #1a9652; }
+  .qbtn-minus { background: #fff0f0; color: #d63031; }
+  .qbtn-icon { font-size: 1rem; display: block; }
+
+  .custom-row {
+    padding: 0 12px 16px;
+    display: flex; gap: 6px; align-items: center;
+  }
+  .custom-row input {
+    border: 2px solid #e0d8f5; border-radius: 10px;
+    padding: 8px 10px; font-family: 'Nunito', sans-serif;
+    font-size: 0.9rem; font-weight: 700; text-align: center;
+    color: var(--text); outline: none; min-width: 0;
+  }
+  .custom-row input:focus { border-color: #a066ff; }
+  .custom-row input::placeholder { color: #ccc; font-size: 0.78rem; }
+  .btn-add, .btn-sub {
+    border: none; border-radius: 10px;
+    width: 36px; height: 36px; font-size: 1.2rem; font-weight: 900;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .btn-add { background: #e6faf0; color: #1a9652; }
+  .btn-sub { background: #fff0f0; color: #d63031; }
+
+  .history-section { padding: 0 12px 14px; }
+  .history-title { font-size: 0.72rem; font-weight: 800; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+  .history-list { max-height: 100px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  .history-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #f9f7ff; border-radius: 8px; padding: 5px 8px; font-size: 0.75rem;
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+  .history-reason { color: var(--text); font-weight: 600; flex: 1; }
+  .history-date { color: var(--muted); font-size: 0.65rem; margin-right: 6px; }
+  .history-delta { font-weight: 800; font-size: 0.85rem; }
+  .history-delta.pos { color: #1a9652; }
+  .history-delta.neg { color: #d63031; }
+
+  .panel {
+    max-width: 860px; margin: 0 auto 24px; padding: 0 12px;
+    position: relative; z-index: 1;
+  }
+  .panel-card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+  .panel-title { font-family: 'Fredoka One', cursive; font-size: 1.2rem; color: var(--text); margin-bottom: 14px; }
+
+  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 16px; }
+  .preset-item {
+    background: #f4f0ff; border-radius: 12px; padding: 10px 12px;
+    display: flex; justify-content: space-between; align-items: center;
+    cursor: pointer; transition: transform 0.15s, background 0.15s;
+    font-weight: 700; font-size: 0.82rem; gap: 6px; border: 2px solid transparent;
+  }
+  .preset-item:active { background: #ebe4ff; transform: scale(0.97); }
+  .preset-item .preset-pts { font-family: 'Fredoka One', cursive; font-size: 0.95rem; white-space: nowrap; }
+  .preset-item .preset-pts.pos { color: #1a9652; }
+  .preset-item .preset-pts.neg { color: #d63031; }
+
+  .who-toggle { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .who-btn {
+    border: 2px solid #e0d8f5; background: white; border-radius: 10px;
+    padding: 5px 14px; font-family: 'Nunito', sans-serif; font-weight: 800;
+    font-size: 0.82rem; cursor: pointer; transition: all 0.15s;
+  }
+  .who-btn.active-venus { background: var(--venus-light); border-color: var(--venus-color); color: var(--venus-dark); }
+  .who-btn.active-mercury { background: var(--mercury-light); border-color: var(--mercury-color); color: var(--mercury-dark); }
+  .who-btn.active-both { background: #f0ebff; border-color: #a066ff; color: #6b3fa0; }
+
+  .add-preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .add-preset-row input {
+    border: 2px solid #e0d8f5; border-radius: 10px; padding: 7px 10px;
+    font-family: 'Nunito', sans-serif; font-size: 0.85rem; font-weight: 700; outline: none;
+  }
+  .add-preset-row input:focus { border-color: #a066ff; }
+  .add-preset-row input.name-input { flex: 2; min-width: 110px; }
+  .add-preset-row input.pts-input { flex: 1; min-width: 70px; }
+  .add-preset-row button {
+    border: none; border-radius: 10px; padding: 7px 14px;
+    background: linear-gradient(135deg, #a066ff, #6b3fa0); color: white;
+    font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.85rem;
+    cursor: pointer; white-space: nowrap;
+  }
+
+  .divider { border: none; border-top: 2px dashed #e8e0f5; margin: 14px 0; }
+
+  .goal-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+  .goal-row input {
+    border: 2px solid #e0d8f5; border-radius: 8px; padding: 5px 10px;
+    font-family: 'Nunito', sans-serif; font-size: 0.85rem; font-weight: 700; width: 80px; outline: none;
+  }
+  .goal-row button {
+    border: none; border-radius: 8px; padding: 5px 12px;
+    background: #f0ebff; color: #6b3fa0;
+    font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.82rem; cursor: pointer;
+  }
+
+  .danger-btn {
+    border: none; border-radius: 8px; padding: 7px 14px;
+    background: #fff0f0; color: #d63031;
+    font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.82rem;
+    cursor: pointer; margin-top: 6px;
+  }
+
+  #toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #2d2244; color: white; padding: 10px 20px;
+    border-radius: 99px; font-weight: 700; font-size: 0.9rem;
+    z-index: 999; transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), opacity 0.35s;
+    opacity: 0; pointer-events: none; white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  .burst {
+    position: fixed; font-size: 1.8rem; pointer-events: none; z-index: 1000;
+    animation: burst-anim 0.8s ease forwards;
+  }
+  @keyframes burst-anim {
+    0% { opacity: 1; transform: scale(0.5) translateY(0); }
+    60% { opacity: 1; transform: scale(1.3) translateY(-40px); }
+    100% { opacity: 0; transform: scale(1) translateY(-70px); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌟 星球集點站 🌟</h1>
+  <p>Venus & Mercury 的專屬獎勵宇宙</p>
+</header>
+<div style="text-align:center;position:relative;z-index:1;margin-bottom:8px;">
+  <span id="syncStatus" class="synced">☁️ 資料已儲存</span>
+</div>
+
+<div class="grid">
+  <!-- Venus -->
+  <div class="card venus">
+    <div class="card-header">
+      <div class="avatar">🌸</div>
+      <div class="card-header-info">
+        <h2>Venus</h2>
+        <div class="subtitle">金星女孩 ✨</div>
+      </div>
+    </div>
+    <div class="points-display">
+      <div class="points-number" id="pts-venus">0</div>
+      <div class="points-label">⭐ 點數</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-info"><span>進度</span><span id="prog-label-venus">0 / 100</span></div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill venus" id="prog-venus" style="width:0%"></div></div>
+    </div>
+    <div class="quick-btns">
+      <button class="qbtn qbtn-plus" onclick="addPoints('venus',5,'做功課')"><span class="qbtn-icon">📚</span>做功課+5</button>
+      <button class="qbtn qbtn-plus" onclick="addPoints('venus',3,'幫忙家事')"><span class="qbtn-icon">🧹</span>家事+3</button>
+      <button class="qbtn qbtn-plus" onclick="addPoints('venus',2,'乖乖睡覺')"><span class="qbtn-icon">😴</span>乖睡+2</button>
+      <button class="qbtn qbtn-minus" onclick="addPoints('venus',-3,'不乖')"><span class="qbtn-icon">😤</span>不乖-3</button>
+      <button class="qbtn qbtn-minus" onclick="addPoints('venus',-2,'頂嘴')"><span class="qbtn-icon">🙊</span>頂嘴-2</button>
+      <button class="qbtn qbtn-minus" onclick="addPoints('venus',-5,'打人')"><span class="qbtn-icon">✋</span>打人-5</button>
+    </div>
+    <div class="custom-row">
+      <input type="number" id="custom-pts-venus" placeholder="點數" style="flex:1">
+      <input type="text" id="custom-reason-venus" placeholder="原因" style="flex:2">
+      <button class="btn-add" onclick="customAdd('venus')">+</button>
+      <button class="btn-sub" onclick="customSub('venus')">−</button>
+    </div>
+    <div class="history-section">
+      <div class="history-title">📋 最近紀錄</div>
+      <div class="history-list" id="history-venus"></div>
+    </div>
+  </div>
+
+  <!-- Mercury -->
+  <div class="card mercury">
+    <div class="card-header">
+      <div class="avatar">🚀</div>
+      <div class="card-header-info">
+        <h2>Mercury</h2>
+        <div class="subtitle">水星男孩 💫</div>
+      </div>
+    </div>
+    <div class="points-display">
+      <div class="points-number" id="pts-mercury">0</div>
+      <div class="points-label">⭐ 點數</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-info"><span>進度</span><span id="prog-label-mercury">0 / 100</span></div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill mercury" id="prog-mercury" style="width:0%"></div></div>
+    </div>
+    <div class="quick-btns">
+      <button class="qbtn qbtn-plus" onclick="addPoints('mercury',5,'做功課')"><span class="qbtn-icon">📚</span>做功課+5</button>
+      <button class="qbtn qbtn-plus" onclick="addPoints('mercury',3,'幫忙家事')"><span class="qbtn-icon">🧹</span>家事+3</button>
+      <button class="qbtn qbtn-plus" onclick="addPoints('mercury',2,'乖乖睡覺')"><span class="qbtn-icon">😴</span>乖睡+2</button>
+      <button class="qbtn qbtn-minus" onclick="addPoints('mercury',-3,'不乖')"><span class="qbtn-icon">😤</span>不乖-3</button>
+      <button class="qbtn qbtn-minus" onclick="addPoints('mercury',-2,'頂嘴')"><span class="qbtn-icon">🙊</span>頂嘴-2</button>
+      <button class="qbtn qbtn-minus" onclick="addPoints('mercury',-5,'打人')"><span class="qbtn-icon">✋</span>打人-5</button>
+    </div>
+    <div class="custom-row">
+      <input type="number" id="custom-pts-mercury" placeholder="點數" style="flex:1">
+      <input type="text" id="custom-reason-mercury" placeholder="原因" style="flex:2">
+      <button class="btn-add" onclick="customAdd('mercury')">+</button>
+      <button class="btn-sub" onclick="customSub('mercury')">−</button>
+    </div>
+    <div class="history-section">
+      <div class="history-title">📋 最近紀錄</div>
+      <div class="history-list" id="history-mercury"></div>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-card">
+    <div class="panel-title">🎯 快速行為預設</div>
+    <div class="who-toggle">
+      <div style="font-size:0.78rem;font-weight:700;color:var(--muted);align-self:center;">套用給：</div>
+      <button class="who-btn active-venus" id="who-venus" onclick="toggleWho('venus')">🌸 Venus</button>
+      <button class="who-btn" id="who-mercury" onclick="toggleWho('mercury')">🚀 Mercury</button>
+      <button class="who-btn" id="who-both" onclick="toggleWho('both')">👫 兩位</button>
+    </div>
+    <div class="preset-grid" id="presetGrid"></div>
+    <hr class="divider">
+    <div style="font-size:0.82rem;font-weight:700;color:var(--muted);margin-bottom:8px;">➕ 新增行為</div>
+    <div class="add-preset-row">
+      <input class="name-input" type="text" id="preset-name" placeholder="行為名稱">
+      <input class="pts-input" type="number" id="preset-pts" placeholder="點數">
+      <button onclick="addPreset()">新增</button>
+    </div>
+    <hr class="divider">
+    <div class="panel-title" style="font-size:1rem;margin-bottom:10px;">🏆 目標設定</div>
+    <div style="display:flex;gap:20px;flex-wrap:wrap;">
+      <div>
+        <div style="font-weight:700;font-size:0.82rem;color:var(--venus-dark);margin-bottom:4px;">🌸 Venus</div>
+        <div class="goal-row">
+          <input type="number" id="goal-venus" placeholder="100">
+          <button onclick="setGoal('venus')">設定</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-weight:700;font-size:0.82rem;color:var(--mercury-dark);margin-bottom:4px;">🚀 Mercury</div>
+        <div class="goal-row">
+          <input type="number" id="goal-mercury" placeholder="100">
+          <button onclick="setGoal('mercury')">設定</button>
+        </div>
+      </div>
+    </div>
+    <hr class="divider">
+    <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:4px;">⚠️ 危險操作</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="danger-btn" onclick="resetKid('venus')">🌸 清除 Venus</button>
+      <button class="danger-btn" onclick="resetKid('mercury')">🚀 清除 Mercury</button>
+      <button class="danger-btn" onclick="resetAll()">🗑️ 全部重置</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+const STORAGE_KEY = 'starpoints_venus_mercury_v3';
+
+let state = {
+  venus:   { pts: 0, goal: 100, history: [] },
+  mercury: { pts: 0, goal: 100, history: [] },
+  presets: [
+    { name: '做功課', pts: 5, icon: '📚' },
+    { name: '幫忙家事', pts: 3, icon: '🧹' },
+    { name: '乖乖睡覺', pts: 2, icon: '😴' },
+    { name: '練才藝', pts: 4, icon: '🎵' },
+    { name: '閱讀', pts: 3, icon: '📖' },
+    { name: '不乖', pts: -3, icon: '😤' },
+    { name: '頂嘴', pts: -2, icon: '🙊' },
+    { name: '打人', pts: -5, icon: '✋' },
+    { name: '亂丟東西', pts: -2, icon: '🗑️' },
+  ],
+  whoTarget: 'venus'
+};
+
+// ── Storage: try multiple methods ──────────────────────
+function saveState() {
+  const data = JSON.stringify(state);
+  // Try localStorage
+  try { localStorage.setItem(STORAGE_KEY, data); } catch(e) {}
+  // Try sessionStorage as backup
+  try { sessionStorage.setItem(STORAGE_KEY, data); } catch(e) {}
+  // Try IndexedDB
+  saveToIndexedDB(data);
+  setSyncStatus('synced');
+}
+
+function loadState() {
+  // Try localStorage first
+  try {
+    const s = localStorage.getItem(STORAGE_KEY);
+    if (s) { mergeState(JSON.parse(s)); return; }
+  } catch(e) {}
+  // Try sessionStorage
+  try {
+    const s = sessionStorage.getItem(STORAGE_KEY);
+    if (s) { mergeState(JSON.parse(s)); return; }
+  } catch(e) {}
+  // Try IndexedDB
+  loadFromIndexedDB();
+}
+
+function mergeState(parsed) {
+  if (!parsed) return;
+  if (parsed.venus) state.venus = { ...state.venus, ...parsed.venus };
+  if (parsed.mercury) state.mercury = { ...state.mercury, ...parsed.mercury };
+  if (parsed.presets) state.presets = parsed.presets;
+  if (parsed.whoTarget) state.whoTarget = parsed.whoTarget;
+}
+
+// IndexedDB for more persistent storage
+let db;
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('StarPointsDB', 1);
+    req.onupgradeneeded = e => {
+      e.target.result.createObjectStore('data');
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = reject;
+  });
+}
+
+async function saveToIndexedDB(data) {
+  try {
+    if (!db) await openDB();
+    const tx = db.transaction('data', 'readwrite');
+    tx.objectStore('data').put(data, STORAGE_KEY);
+  } catch(e) {}
+}
+
+async function loadFromIndexedDB() {
+  try {
+    if (!db) await openDB();
+    const tx = db.transaction('data', 'readonly');
+    const req = tx.objectStore('data').get(STORAGE_KEY);
+    req.onsuccess = e => {
+      if (e.target.result) {
+        mergeState(JSON.parse(e.target.result));
+        render('venus');
+        render('mercury');
+        renderPresets();
+      }
+    };
+  } catch(e) {}
+}
+
+function setSyncStatus(status) {
+  const el = document.getElementById('syncStatus');
+  el.className = status;
+  if (status === 'synced') el.textContent = '☁️ 資料已儲存';
+  else if (status === 'syncing') el.textContent = '⏳ 儲存中...';
+  else el.textContent = '⚠️ 儲存失敗';
+}
+
+// ── Core logic ─────────────────────────────────────────
+function addPoints(kid, delta, reason) {
+  if (delta === 0) return;
+  const s = state[kid];
+  s.pts = Math.max(0, s.pts + delta);
+  const now = new Date();
+  const timeStr = now.toLocaleDateString('zh-TW', {month:'2-digit',day:'2-digit'}) + ' ' +
+                  now.toLocaleTimeString('zh-TW', {hour:'2-digit',minute:'2-digit'});
+  s.history.unshift({ delta, reason: reason || (delta > 0 ? '加點' : '扣點'), time: timeStr });
+  if (s.history.length > 30) s.history.pop();
+  setSyncStatus('syncing');
+  saveState();
+  render(kid);
+  showToast(kid, delta, reason);
+  if (delta > 0) spawnBurst();
+  if (s.pts >= s.goal) celebrate();
+}
+
+function customAdd(kid) {
+  const val = parseInt(document.getElementById('custom-pts-' + kid).value);
+  const reason = document.getElementById('custom-reason-' + kid).value || '自訂加點';
+  if (!val || val <= 0) return;
+  addPoints(kid, val, reason);
+  document.getElementById('custom-pts-' + kid).value = '';
+  document.getElementById('custom-reason-' + kid).value = '';
+}
+
+function customSub(kid) {
+  const val = parseInt(document.getElementById('custom-pts-' + kid).value);
+  const reason = document.getElementById('custom-reason-' + kid).value || '自訂扣點';
+  if (!val || val <= 0) return;
+  addPoints(kid, -val, reason);
+  document.getElementById('custom-pts-' + kid).value = '';
+  document.getElementById('custom-reason-' + kid).value = '';
+}
+
+function applyPreset(idx) {
+  const p = state.presets[idx];
+  if (!p) return;
+  const who = state.whoTarget;
+  if (who === 'both') {
+    addPoints('venus', p.pts, p.name);
+    addPoints('mercury', p.pts, p.name);
+  } else {
+    addPoints(who, p.pts, p.name);
+  }
+}
+
+function addPreset() {
+  const name = document.getElementById('preset-name').value.trim();
+  const pts = parseInt(document.getElementById('preset-pts').value);
+  if (!name || isNaN(pts)) return;
+  state.presets.push({ name, pts, icon: pts > 0 ? '✅' : '❌' });
+  document.getElementById('preset-name').value = '';
+  document.getElementById('preset-pts').value = '';
+  saveState();
+  renderPresets();
+}
+
+function setGoal(kid) {
+  const val = parseInt(document.getElementById('goal-' + kid).value);
+  if (!val || val < 1) return;
+  state[kid].goal = val;
+  saveState();
+  render(kid);
+  showToast(kid, 0, '目標設為 ' + val + ' 點');
+}
+
+function resetKid(kid) {
+  if (!confirm('確定要清除 ' + kid + ' 的所有點數？')) return;
+  state[kid].pts = 0;
+  state[kid].history = [];
+  saveState();
+  render(kid);
+}
+
+function resetAll() {
+  if (!confirm('確定要重置所有資料？')) return;
+  state.venus = { pts: 0, goal: state.venus.goal || 100, history: [] };
+  state.mercury = { pts: 0, goal: state.mercury.goal || 100, history: [] };
+  saveState();
+  render('venus');
+  render('mercury');
+}
+
+function toggleWho(who) {
+  state.whoTarget = who;
+  saveState();
+  document.getElementById('who-venus').className = 'who-btn' + (who === 'venus' ? ' active-venus' : '');
+  document.getElementById('who-mercury').className = 'who-btn' + (who === 'mercury' ? ' active-mercury' : '');
+  document.getElementById('who-both').className = 'who-btn' + (who === 'both' ? ' active-both' : '');
+}
+
+// ── Render ─────────────────────────────────────────────
+function render(kid) {
+  const s = state[kid];
+  const ptsEl = document.getElementById('pts-' + kid);
+  ptsEl.textContent = s.pts;
+  ptsEl.style.transform = 'scale(1.15)';
+  setTimeout(() => ptsEl.style.transform = 'scale(1)', 300);
+  const pct = Math.min(100, (s.pts / s.goal) * 100);
+  document.getElementById('prog-' + kid).style.width = pct + '%';
+  document.getElementById('prog-label-' + kid).textContent = s.pts + ' / ' + s.goal;
+  const histEl = document.getElementById('history-' + kid);
+  histEl.innerHTML = s.history.slice(0, 8).map(h => `
+    <div class="history-item">
+      <span class="history-reason">${h.reason}</span>
+      <span class="history-date">${h.time}</span>
+      <span class="history-delta ${h.delta >= 0 ? 'pos' : 'neg'}">${h.delta >= 0 ? '+' : ''}${h.delta}</span>
+    </div>`).join('');
+}
+
+function renderPresets() {
+  document.getElementById('presetGrid').innerHTML = state.presets.map((p, i) => `
+    <div class="preset-item" onclick="applyPreset(${i})">
+      <span>${p.icon || (p.pts>0?'✅':'❌')} ${p.name}</span>
+      <span class="preset-pts ${p.pts >= 0 ? 'pos' : 'neg'}">${p.pts >= 0 ? '+' : ''}${p.pts}</span>
+    </div>`).join('');
+}
+
+// ── Effects ────────────────────────────────────────────
+let toastTimer;
+function showToast(kid, delta, msg) {
+  const t = document.getElementById('toast');
+  if (kid && delta !== 0) {
+    const name = kid === 'venus' ? '🌸 Venus' : '🚀 Mercury';
+    t.textContent = `${name} ${delta > 0 ? '＋' : ''}${delta}點 ｜ ${msg}`;
+  } else { t.textContent = msg; }
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function spawnBurst() {
+  const emojis = ['⭐','🌟','✨','💫','🎉'];
+  const e = document.createElement('div');
+  e.className = 'burst';
+  e.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+  e.style.left = (20 + Math.random() * 60) + 'vw';
+  e.style.top = (30 + Math.random() * 30) + 'vh';
+  document.body.appendChild(e);
+  setTimeout(() => e.remove(), 900);
+}
+
+function celebrate() {
+  for (let i = 0; i < 8; i++) setTimeout(spawnBurst, i * 100);
+  showToast('', 0, '🎉 達成目標！太棒了！');
+}
+
+// ── Init ───────────────────────────────────────────────
+openDB().then(() => {
+  loadState();
+  render('venus');
+  render('mercury');
+  renderPresets();
+  toggleWho(state.whoTarget || 'venus');
+});
+</script>
+</body>
+</html>
